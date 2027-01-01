@@ -94,4 +94,14 @@ export const api = {
   // Settings
   changePassword: (oldPassword: string, newPassword: string) =>
     request('/settings/password', { method: 'PUT', body: JSON.stringify({ old_password: oldPassword, new_password: newPassword }) }),
+
+  // WireGuard
+  wireGuardLinks: () => request('/wireguard/links'),
+  wireGuardOffer: (data: Record<string, unknown>) =>
+    request('/wireguard/offers', { method: 'POST', body: JSON.stringify(data) }),
+  wireGuardConnect: (data: Record<string, unknown>) =>
+    request('/wireguard/connect', { method: 'POST', body: JSON.stringify(data) }),
+  wireGuardAddPort: (data: Record<string, unknown>) =>
+    request('/wireguard/ports', { method: 'POST', body: JSON.stringify(data) }),
+  wireGuardRemovePort: (id: number) => request(`/wireguard/ports/${id}`, { method: 'DELETE' }),
 };

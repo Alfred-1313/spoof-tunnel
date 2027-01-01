@@ -18,12 +18,12 @@ type User struct {
 
 // TunnelInstance represents a single tunnel configuration + runtime
 type TunnelInstance struct {
-	ID            uint      `gorm:"primarykey" json:"id"`
-	Name          string    `gorm:"not null" json:"name"`
-	Enabled       bool      `gorm:"default:false" json:"enabled"`
-	Mode          string    `gorm:"default:local" json:"mode"`
-	SendTransport string    `gorm:"default:tcp" json:"send_transport"`
-	RecvTransport string    `gorm:"default:udp" json:"recv_transport"`
+	ID            uint   `gorm:"primarykey" json:"id"`
+	Name          string `gorm:"not null" json:"name"`
+	Enabled       bool   `gorm:"default:false" json:"enabled"`
+	Mode          string `gorm:"default:local" json:"mode"`
+	SendTransport string `gorm:"default:tcp" json:"send_transport"`
+	RecvTransport string `gorm:"default:udp" json:"recv_transport"`
 
 	// Local mode
 	ListenAddr string `gorm:"default:127.0.0.1:5000" json:"listen_addr"`
@@ -61,6 +61,31 @@ type Setting struct {
 	Value string `json:"value"`
 }
 
+// WireGuardLink records the public metadata for a panel-managed interface.
+// Private keys live only in /etc/wireguard on their respective servers.
+type WireGuardLink struct {
+	ID            uint      `gorm:"primarykey" json:"id"`
+	InstanceID    uint      `gorm:"uniqueIndex;not null" json:"instance_id"`
+	Interface     string    `gorm:"uniqueIndex;not null" json:"interface"`
+	Role          string    `json:"role"`
+	Address       string    `json:"address"`
+	PeerIP        string    `json:"peer_ip"`
+	PublicKey     string    `json:"public_key"`
+	PeerPublicKey string    `json:"peer_public_key"`
+	ListenPort    int       `json:"listen_port"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+type WireGuardPort struct {
+	ID         uint      `gorm:"primarykey" json:"id"`
+	LinkID     uint      `gorm:"index;not null" json:"link_id"`
+	PublicIP   string    `gorm:"uniqueIndex:idx_wg_public_port" json:"public_ip"`
+	PublicPort int       `gorm:"uniqueIndex:idx_wg_public_port" json:"public_port"`
+	TargetPort int       `json:"target_port"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
 // InitDB opens the SQLite database and runs migrations
 func InitDB(dbPath string) (*gorm.DB, error) {
 	db, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
@@ -74,6 +99,8 @@ func InitDB(dbPath string) (*gorm.DB, error) {
 		&TunnelInstance{},
 		&TrafficStat{},
 		&Setting{},
+		&WireGuardLink{},
+		&WireGuardPort{},
 	); err != nil {
 		return nil, err
 	}

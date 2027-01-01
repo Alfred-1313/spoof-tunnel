@@ -32,6 +32,7 @@ func main() {
 	setupUser := flag.String("setup-user", "", "setup: admin username")
 	setupPass := flag.String("setup-pass", "", "setup: admin password")
 	setupPort := flag.Int("setup-port", 0, "setup: panel port")
+	showConfig := flag.Bool("show-config", false, "print existing panel port and web path")
 	flag.Parse()
 
 	// Determine data directory
@@ -48,6 +49,15 @@ func main() {
 	database, err := db.InitDB(dbPath)
 	if err != nil {
 		log.Fatalf("Failed to init database: %v", err)
+	}
+	if *showConfig {
+		var panelPort, webPath db.Setting
+		if database.First(&panelPort, "key = ?", "panel_port").Error != nil ||
+			database.First(&webPath, "key = ?", "web_path").Error != nil {
+			log.Fatal("panel is not configured")
+		}
+		fmt.Printf("Port: %s\nWeb Path: /%s\n", panelPort.Value, webPath.Value)
+		return
 	}
 
 	// Handle setup mode

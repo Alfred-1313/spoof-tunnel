@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        go-version: ['1.23']
+        go-version: ['1.26.2']
     steps:
       - uses: actions/checkout@v4
 
@@ -35,6 +35,10 @@ jobs:
       - name: Vet
         working-directory: panel/backend
         run: go vet ./...
+
+      - name: Test WireGuard pairing and port management
+        working-directory: panel/backend
+        run: go test ./internal/api -run TestWireGuard -v
 
       - name: Build (smoke test)
         working-directory: panel/backend
@@ -62,6 +66,10 @@ jobs:
         working-directory: panel/frontend
         run: npm run lint || true
 
+      - name: Lint WireGuard page
+        working-directory: panel/frontend
+        run: npx eslint app/dashboard/wireguard/page.tsx
+
       - name: Build
         working-directory: panel/frontend
         run: npm run build
@@ -85,7 +93,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.23'
+          go-version: '1.26.2'
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

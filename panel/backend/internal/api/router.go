@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/ParsaKSH/spoof-tunnel/internal/tester"
 	"github.com/ParsaKSH/spoof-tunnel/panel/internal/auth"
@@ -19,6 +20,8 @@ type Server struct {
 	tester  *tester.Runner
 	router  *gin.Engine
 	webPath string
+	offerMu sync.Mutex
+	offers  map[string]pairOffer
 }
 
 // NewServer creates a new API server
@@ -41,6 +44,7 @@ func NewServer(database *gorm.DB, mgr *manager.Manager, webPath string) *Server 
 		tester:  tester.NewRunner(),
 		router:  r,
 		webPath: webPath,
+		offers:  make(map[string]pairOffer),
 	}
 
 	s.setupRoutes()
@@ -64,6 +68,7 @@ func (s *Server) setupRoutes() {
 		api.POST("/auth/login", s.handleLogin)
 		api.POST("/auth/setup", s.handleSetup)
 		api.GET("/auth/check", s.handleAuthCheck)
+		api.POST("/wireguard/pair/:id", s.handleWireGuardPair)
 
 		// Protected routes
 		protected := api.Group("")
@@ -103,6 +108,11 @@ func (s *Server) setupRoutes() {
 
 			// Settings
 			protected.PUT("/settings/password", s.handleChangePassword)
+			protected.GET("/wireguard/links", s.handleWireGuardLinks)
+			protected.POST("/wireguard/offers", s.handleWireGuardOffer)
+			protected.POST("/wireguard/connect", s.handleWireGuardConnect)
+			protected.POST("/wireguard/ports", s.handleWireGuardAddPort)
+			protected.DELETE("/wireguard/ports/:id", s.handleWireGuardRemovePort)
 		}
 	}
 }
