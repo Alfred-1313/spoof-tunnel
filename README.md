@@ -39,10 +39,12 @@ Therefore, a standard unidirectional spoof was insufficient. We required a robus
 
 ## Quick Install (Tunnel Core + GUI Panel):
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/ParsaKSH/spoof-tunnel/main/panel/install.sh)
+bash <(curl -Ls https://raw.githubusercontent.com/Alfred-1313/spoof-tunnel/main/panel/install.sh)
 ```
 
 ## 1. Core Architecture: Mutual IP Spoofing
+
+For panel-managed WireGuard pairing and TCP port forwarding, see [WireGuard panel guide](panel/WIREGUARD.md).
 
 ### 1.1 Asymmetric Data Flow
 In a typical scenario, the client and server agree on specific IP addresses to spoof:

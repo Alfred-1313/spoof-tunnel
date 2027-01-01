@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 env:
-  GO_VERSION: '1.23'
+  GO_VERSION: '1.26.2'
   NODE_VERSION: '20'
 
 jobs:
@@ -137,35 +137,46 @@ jobs:
       - name: Run setup test
         run: |
           chmod +x spoof-panel-linux-amd64
-          SPOOF_DATA_DIR=/tmp/test-panel ./spoof-panel-linux-amd64 \
+          SETUP_OUT=$(SPOOF_DATA_DIR=/tmp/test-panel ./spoof-panel-linux-amd64 \
             -setup-user ci-test \
             -setup-pass ci-pass-123 \
-            -setup-port 19999
+            -setup-port 19999)
+          WEB_PATH=$(echo "$SETUP_OUT" | grep -oP 'Web Path:\s+\K/\S+')
+          echo "WEB_PATH=$WEB_PATH" >> "$GITHUB_ENV"
+          CONFIG_OUT=$(SPOOF_DATA_DIR=/tmp/test-panel ./spoof-panel-linux-amd64 -show-config)
+          echo "$CONFIG_OUT" | grep -q 'Port: 19999'
+          echo "$CONFIG_OUT" | grep -q "Web Path: $WEB_PATH"
 
       - name: Run server test
         run: |
           SPOOF_DATA_DIR=/tmp/test-panel ./spoof-panel-linux-amd64 -port 19999 &
+          PANEL_PID=$!
           sleep 3
 
+          BASE="http://localhost:19999${WEB_PATH}"
+
           # Test auth
-          curl -sf http://localhost:19999/api/auth/check
+          curl -sf "${BASE}/api/auth/check"
 
           # Test login
-          TOKEN=$(curl -sf -X POST http://localhost:19999/api/auth/login \
+          TOKEN=$(curl -sf -X POST "${BASE}/api/auth/login" \
             -H "Content-Type: application/json" \
             -d '{"username":"ci-test","password":"ci-pass-123"}' | \
             grep -o '"token":"[^"]*"' | cut -d'"' -f4)
           [ -n "$TOKEN" ]
 
           # Test dashboard
-          curl -sf http://localhost:19999/api/dashboard \
-            -H "Authorization: Bearer $TOKEN" | grep -q "tunnel_status"
+          curl -sf "${BASE}/api/dashboard" \
+            -H "Authorization: Bearer $TOKEN" | grep -q '"total"'
+
+          curl -sf "${BASE}/api/wireguard/links" \
+            -H "Authorization: Bearer $TOKEN" | grep -q '"installed"'
 
           # Test frontend
-          curl -sf http://localhost:19999/ | grep -q "Spoof Panel"
+          curl -sf "${BASE}/" | grep -q "Spoof Panel"
 
           echo "✓ All smoke tests passed"
-          kill %1
+          kill "$PANEL_PID"
 
   # ─── Stage 5: Create GitHub Release ───
   release:

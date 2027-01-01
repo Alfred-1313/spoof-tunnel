@@ -42,7 +42,7 @@
 
 ## نصب سریع(هسته تانل و پنل GUI):
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/ParsaKSH/spoof-tunnel/main/panel/install.sh)
+bash <(curl -Ls https://raw.githubusercontent.com/Alfred-1313/spoof-tunnel/main/panel/install.sh)
 ```
 
 ## ۱. معماری هسته: Mutual IP Spoofing
