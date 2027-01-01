@@ -13,6 +13,38 @@ env:
   NODE_VERSION: '20'
 
 jobs:
+  build-ebpf:
+    name: Build eBPF
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install nightly Rust toolchain
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+
+      - name: Install pinned bpf-linker binary
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zstd
+          curl -fL -o /tmp/bpf-linker.tar.zst \
+            https://github.com/aya-rs/bpf-linker/releases/download/v0.13.0/bpf-linker-x86_64-unknown-linux-musl.tar.zst
+          mkdir -p "$HOME/.local/bin"
+          tar --zstd -xpf /tmp/bpf-linker.tar.zst -C "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Build eBPF program
+        working-directory: rust/xdp-ebpf
+        run: cargo build --target bpfel-unknown-none -Z build-std=core --release
+
+      - name: Upload eBPF program
+        uses: actions/upload-artifact@v4
+        with:
+          name: xdp-ebpf
+          path: rust/xdp-ebpf/target/bpfel-unknown-none/release/xdp-ebpf
+          retention-days: 1
+
   # ─── Stage 1: Build Next.js frontend ───
   build-frontend:
     name: Build Frontend
@@ -46,15 +78,48 @@ jobs:
   # ─── Stage 2: Build spoof-tunnel binary ───
   build-tunnel:
     name: Build Tunnel (${{ matrix.goarch }})
+    needs: build-ebpf
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
         include:
           - goarch: amd64
+            rust_target: x86_64-unknown-linux-gnu
+            cc: gcc
           - goarch: arm64
+            rust_target: aarch64-unknown-linux-gnu
+            cc: aarch64-linux-gnu-gcc
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Install cross compiler
+        if: matrix.goarch == 'arm64'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+
+      - name: Download eBPF program
+        uses: actions/download-artifact@v4
+        with:
+          name: xdp-ebpf
+          path: rust/xdp-ebpf/target/bpfel-unknown-none/release/
+
+      - name: Build Rust transport library
+        working-directory: rust
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+        run: cargo build --release --target ${{ matrix.rust_target }}
+
+      - name: Copy transport library for Go linker
+        run: |
+          mkdir -p rust/target/release
+          cp rust/target/${{ matrix.rust_target }}/release/libspoof_transport.a rust/target/release/
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -63,9 +128,10 @@ jobs:
 
       - name: Build spoof binary
         env:
-          CGO_ENABLED: 0
+          CGO_ENABLED: 1
           GOOS: linux
           GOARCH: ${{ matrix.goarch }}
+          CC: ${{ matrix.cc }}
         run: |
           go build -ldflags="-s -w" -o spoof-linux-${{ matrix.goarch }} ./cmd/spoof/
 
