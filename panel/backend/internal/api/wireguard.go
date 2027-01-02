@@ -227,6 +227,10 @@ func (s *Server) handleWireGuardPair(c *gin.Context) {
 			return
 		}
 	}
+	if err := s.db.Model(&instance).Update("enabled", true).Error; err != nil {
+		c.JSON(500, gin.H{"error": err.Error()})
+		return
+	}
 	link := db.WireGuardLink{InstanceID: instance.ID, Interface: offer.Interface, Role: "server", Address: offer.ServerAddress,
 		PeerIP: offer.ClientIP, PublicKey: public, PeerPublicKey: req.ClientPublicKey, ListenPort: offer.ListenPort}
 	var old db.WireGuardLink
@@ -399,6 +403,10 @@ func (s *Server) handleWireGuardConnect(c *gin.Context) {
 		return
 	}
 	if err := enableWireGuard(ctx, req.Interface); err != nil {
+		c.JSON(500, gin.H{"error": err.Error()})
+		return
+	}
+	if err := s.db.Model(&instance).Update("enabled", true).Error; err != nil {
 		c.JSON(500, gin.H{"error": err.Error()})
 		return
 	}

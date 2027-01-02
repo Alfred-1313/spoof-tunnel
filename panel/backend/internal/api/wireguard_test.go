@@ -119,8 +119,12 @@ func TestWireGuardPairAndPort(t *testing.T) {
 		}
 	}
 	var remote db.TunnelInstance
-	if err := outside.db.First(&remote, remoteInstance.ID).Error; err != nil || remote.ForwardAddr != "127.0.0.1:51820" {
+	if err := outside.db.First(&remote, remoteInstance.ID).Error; err != nil || remote.ForwardAddr != "127.0.0.1:51820" || !remote.Enabled {
 		t.Fatalf("remote Spoof forward: %q, %v", remote.ForwardAddr, err)
+	}
+	var local db.TunnelInstance
+	if err := iran.db.First(&local, localInstance.ID).Error; err != nil || !local.Enabled {
+		t.Fatalf("local Spoof tunnel must restart with the panel: %v", err)
 	}
 
 	// An offer can be consumed only once; a stale link cannot reconfigure the remote host.
